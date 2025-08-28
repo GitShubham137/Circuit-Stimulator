@@ -1,0 +1,781 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Circuit Simulator</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f5f5;
+            overflow: hidden;
+        }
+
+        .container {
+            display: flex;
+            height: 100vh;
+        }
+
+        .toolbar {
+            background: #fff;
+            border-bottom: 1px solid #e0e0e0;
+            padding: 8px 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 100;
+            height: 50px;
+        }
+
+        .toolbar-btn {
+            background: none;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            padding: 6px 8px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        .toolbar-btn:hover {
+            background: #f0f0f0;
+            border-color: #ccc;
+        }
+
+        .sidebar {
+            width: 300px;
+            background: #fff;
+            border-right: 1px solid #e0e0e0;
+            margin-top: 50px;
+            overflow-y: auto;
+        }
+
+        .sidebar-header {
+            padding: 16px;
+            border-bottom: 1px solid #e0e0e0;
+            background: #f8f9fa;
+        }
+
+        .sidebar-title {
+            font-weight: 600;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+
+        .search-box {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 13px;
+        }
+
+        .component-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            padding: 16px;
+        }
+
+        .component-item {
+            background: #fff;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 12px;
+            text-align: center;
+            cursor: grab;
+            transition: all 0.2s;
+            user-select: none;
+        }
+
+        .component-item:hover {
+            border-color: #007acc;
+            box-shadow: 0 2px 8px rgba(0,122,204,0.1);
+        }
+
+        .component-item:active {
+            cursor: grabbing;
+        }
+
+        .component-icon {
+            width: 40px;
+            height: 40px;
+            margin: 0 auto 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+        }
+
+        .component-name {
+            font-size: 11px;
+            color: #666;
+            font-weight: 500;
+        }
+
+        .canvas-container {
+            flex: 1;
+            position: relative;
+            margin-top: 50px;
+            background: #fff;
+            overflow: hidden;
+        }
+
+        .canvas {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            background-image: 
+                radial-gradient(circle, #ddd 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+
+        .component-instance {
+            position: absolute;
+            background: #fff;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            padding: 8px;
+            cursor: move;
+            user-select: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-width: 60px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .component-instance:hover {
+            border-color: #007acc;
+        }
+
+        .component-instance.selected {
+            border-color: #007acc;
+            box-shadow: 0 0 0 2px rgba(0,122,204,0.2);
+        }
+
+        .component-instance .delete-btn {
+            position: absolute;
+            top: -8px;
+            right: -8px;
+            width: 16px;
+            height: 16px;
+            background: #ff4444;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 10px;
+            display: none;
+        }
+
+        .component-instance:hover .delete-btn {
+            display: block;
+        }
+
+        .connection-point {
+            width: 8px;
+            height: 8px;
+            background: #007acc;
+            border-radius: 50%;
+            position: absolute;
+            cursor: crosshair;
+            z-index: 10;
+        }
+
+        .connection-point:hover {
+            background: #005a9e;
+            transform: scale(1.2);
+        }
+
+        .wire {
+            position: absolute;
+            pointer-events: none;
+            z-index: 5;
+        }
+
+        .wire-line {
+            stroke: #00aa00;
+            stroke-width: 3;
+            fill: none;
+        }
+
+        .connecting-line {
+            stroke: #007acc;
+            stroke-width: 2;
+            fill: none;
+            stroke-dasharray: 5,5;
+            animation: dash 1s linear infinite;
+        }
+
+        @keyframes dash {
+            to {
+                stroke-dashoffset: -10;
+            }
+        }
+
+        .resistor { color: #d2691e; }
+        .led { color: #ff0000; }
+        .led.glowing {
+            text-shadow: 0 0 12px #ffc107, 0 0 20px #ff9800;
+            color: #ffeb3b;
+        }
+        .pushbutton { color: #666; }
+        .potentiometer { color: #4169e1; }
+        .capacitor { color: #4169e1; }
+        .slideswitch { color: #333; }
+        .battery { color: #ff8c00; }
+        .breadboard { color: #f4a460; }
+        .microbit { color: #000; }
+        .arduino { color: #00979d; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="toolbar">
+            <button class="toolbar-btn" title="New">📄</button>
+            <button class="toolbar-btn" title="Open">📁</button>
+            <button class="toolbar-btn" title="Save">💾</button>
+            <button class="toolbar-btn" title="Undo">↶</button>
+            <button class="toolbar-btn" title="Redo">↷</button>
+            <button class="toolbar-btn" title="Comment">💬</button>
+            <button class="toolbar-btn" title="Label">🏷️</button>
+            <div style="margin-left: auto; display: flex; gap: 8px;">
+                <button class="toolbar-btn" style="background: #4CAF50; color: white;">▶ Start Simulation</button>
+                <button class="toolbar-btn">💻 Code</button>
+                <button class="toolbar-btn">Send To</button>
+            </div>
+        </div>
+
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <div class="sidebar-title">Components</div>
+                <select style="width: 100%; padding: 4px; margin-bottom: 8px; border: 1px solid #ddd; border-radius: 4px;">
+                    <option>Basic</option>
+                </select>
+                <input type="text" class="search-box" placeholder="Search">
+            </div>
+            <div class="component-grid">
+                <div class="component-item" data-type="resistor">
+                    <div class="component-icon resistor">🔌</div>
+                    <div class="component-name">Resistor</div>
+                </div>
+                <div class="component-item" data-type="led">
+                    <div class="component-icon led">💡</div>
+                    <div class="component-name">LED</div>
+                </div>
+                <div class="component-item" data-type="pushbutton">
+                    <div class="component-icon pushbutton">⏹️</div>
+                    <div class="component-name">Pushbutton</div>
+                </div>
+                <div class="component-item" data-type="potentiometer">
+                    <div class="component-icon potentiometer">🎚️</div>
+                    <div class="component-name">Potentiometer</div>
+                </div>
+                <div class="component-item" data-type="capacitor">
+                    <div class="component-icon capacitor">⚡</div>
+                    <div class="component-name">Capacitor</div>
+                </div>
+                <div class="component-item" data-type="slideswitch">
+                    <div class="component-icon slideswitch">🔘</div>
+                    <div class="component-name">Slideswitch</div>
+                </div>
+                <div class="component-item" data-type="battery9v">
+                    <div class="component-icon battery">🔋</div>
+                    <div class="component-name">9V Battery</div>
+                </div>
+                <div class="component-item" data-type="coincell">
+                    <div class="component-icon battery">⚪</div>
+                    <div class="component-name">Coin Cell 3V Battery</div>
+                </div>
+                <div class="component-item" data-type="battery15v">
+                    <div class="component-icon battery">🔋</div>
+                    <div class="component-name">1.5V Battery</div>
+                </div>
+                <div class="component-item" data-type="breadboard">
+                    <div class="component-icon breadboard">⬜</div>
+                    <div class="component-name">Breadboard Small</div>
+                </div>
+                <div class="component-item" data-type="microbit">
+                    <div class="component-icon microbit">📱</div>
+                    <div class="component-name">micro:bit</div>
+                </div>
+                <div class="component-item" data-type="arduino">
+                    <div class="component-icon arduino">🔷</div>
+                    <div class="component-name">Arduino Uno R3</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="canvas-container">
+            <div class="canvas" id="canvas">
+                <svg id="wires" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none;">
+                </svg>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class CircuitSimulator {
+
+            isBattery(type) {
+                return type === 'battery9v' || type === 'battery15v' || type === 'coincell';
+            }
+
+            isLed(type) {
+                return type === 'led';
+            }
+
+            isSwitch(type) {
+                return type === 'slideswitch' || type === 'pushbutton';
+            }
+            constructor() {
+                this.canvas = document.getElementById('canvas');
+                this.wiresLayer = document.getElementById('wires');
+                this.components = [];
+                this.wires = [];
+                this.selectedComponent = null;
+                this.dragData = null;
+                this.isConnecting = false;
+                this.connectionStart = null;
+                this.tempLine = null;
+                this.componentIdCounter = 0;
+
+                this.init();
+            }
+
+            init() {
+                this.setupDragAndDrop();
+                this.setupCanvasEvents();
+            }
+
+            setupDragAndDrop() {
+                const componentItems = document.querySelectorAll('.component-item');
+                
+                componentItems.forEach(item => {
+                    item.addEventListener('dragstart', (e) => {
+                        e.dataTransfer.setData('text/plain', item.dataset.type);
+                    });
+                    
+                    item.draggable = true;
+                });
+
+                this.canvas.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                });
+
+                this.canvas.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    const componentType = e.dataTransfer.getData('text/plain');
+                    const rect = this.canvas.getBoundingClientRect();
+                    const x = e.clientX - rect.left;
+                    const y = e.clientY - rect.top;
+                    this.createComponent(componentType, x, y);
+                });
+            }
+
+            setupCanvasEvents() {
+                this.canvas.addEventListener('mousedown', (e) => {
+                    if (e.target.classList.contains('connection-point')) {
+                        this.startConnection(e.target);
+                    } else if (e.target.closest('.component-instance')) {
+                        this.startDrag(e);
+                    } else {
+                        this.clearSelection();
+                    }
+                });
+
+                this.canvas.addEventListener('mousemove', (e) => {
+                    if (this.dragData) {
+                        this.updateDrag(e);
+                    } else if (this.isConnecting) {
+                        this.updateConnectionLine(e);
+                    }
+                });
+
+                this.canvas.addEventListener('mouseup', (e) => {
+                    if (this.isConnecting) {
+                        this.endConnection(e);
+                    }
+                    this.endDrag();
+                });
+            }
+
+            createComponent(type, x, y) {
+                const component = {
+                    id: ++this.componentIdCounter,
+                    type: type,
+                    x: x - 30,
+                    y: y - 30,
+                    element: null,
+                    state: null // for switches
+                };
+
+                const element = document.createElement('div');
+                element.className = 'component-instance';
+                element.style.left = component.x + 'px';
+                element.style.top = component.y + 'px';
+                element.dataset.componentId = component.id;
+
+                const icon = this.getComponentIcon(type);
+                const name = this.getComponentName(type);
+
+                // Add switch toggle button if it's a switch
+                let switchHtml = '';
+                if (this.isSwitch(type)) {
+                    component.state = 'open';
+                    switchHtml = `<button class="switch-toggle-btn" data-switch-id="${component.id}" style="margin-bottom:4px; padding: 2px 5px; cursor: pointer;">${type === 'pushbutton' ? 'Push' : 'Toggle'}</button>`;
+                }
+
+                element.innerHTML = `
+                    <button class="delete-btn" onclick="simulator.deleteComponent(${component.id})">×</button>
+                    ${switchHtml}
+                    <div class="component-icon ${type}">${icon}</div>
+                    <div class="component-name">${name}</div>
+                `;
+
+                // Add connection points
+                this.addConnectionPoints(element, type);
+
+                component.element = element;
+                this.canvas.appendChild(element);
+                this.components.push(component);
+
+                // Add event for switch toggle
+                if (this.isSwitch(type)) {
+                    const btn = element.querySelector('.switch-toggle-btn');
+                    if (btn) {
+                        btn.addEventListener('click', (e) => {
+                            e.stopPropagation(); // prevent component drag from starting
+                            if (type === 'pushbutton') {
+                               
+                   
+                                component.state = component.state === 'closed' ? 'open' : 'closed';
+                                btn.textContent = component.state === 'closed' ? 'Pushed' : 'Push';
+                            } else { // slideswitch
+                                component.state = component.state === 'closed' ? 'open' : 'closed';
+                                btn.textContent = component.state === 'closed' ? 'On' : 'Toggle';
+                            }
+                            this.updateLedGlow();
+                        });
+                    }
+                }
+            }
+
+            addConnectionPoints(element, type) {
+                const points = this.getConnectionPoints(type);
+                points.forEach((point, index) => {
+                    const connectionPoint = document.createElement('div');
+                    connectionPoint.className = 'connection-point';
+                    connectionPoint.style.left = point.x + 'px';
+                    connectionPoint.style.top = point.y + 'px';
+                    connectionPoint.dataset.pointId = index;
+                    connectionPoint.dataset.componentId = element.dataset.componentId;
+                    element.appendChild(connectionPoint);
+                });
+            }
+
+            getConnectionPoints(type) {
+                // Return relative positions for connection points
+                switch(type) {
+                    case 'resistor':
+                    case 'slideswitch':
+                    case 'pushbutton':
+                        return [{x: -4, y: 20}, {x: 56, y: 20}];
+                    case 'led':
+                        return [{x: 10, y: 45}, {x: 40, y: 45}];
+                    case 'battery9v':
+                    case 'battery15v':
+                    case 'coincell':
+                        return [{x: 10, y: -4}, {x: 40, y: -4}];
+                    default:
+                        return [{x: -4, y: 20}, {x: 56, y: 20}];
+                }
+            }
+
+            getComponentIcon(type) {
+                const icons = {
+                    resistor: '🔌', led: '💡', pushbutton: '⏹️',
+                    potentiometer: '🎚️', capacitor: '⚡', slideswitch: '🔘',
+                    battery9v: '🔋', coincell: '⚪', battery15v: '🔋',
+                    breadboard: '⬜', microbit: '📱', arduino: '🔷'
+                };
+                return icons[type] || '🔧';
+            }
+
+            getComponentName(type) {
+                const names = {
+                    resistor: 'Resistor', led: 'LED', pushbutton: 'Pushbutton',
+                    potentiometer: 'Potentiometer', capacitor: 'Capacitor', slideswitch: 'Slideswitch',
+                    battery9v: '9V Battery', coincell: 'Coin Cell', battery15v: '1.5V Battery',
+                    breadboard: 'Breadboard', microbit: 'micro:bit', arduino: 'Arduino'
+                };
+                return names[type] || 'Component';
+            }
+
+            startDrag(e) {
+                const component = e.target.closest('.component-instance');
+                if (!component) return;
+
+                if (e.target.tagName === 'BUTTON') return;
+
+                this.selectedComponent = component;
+                component.classList.add('selected');
+
+                const rect = component.getBoundingClientRect();
+                this.dragData = {
+                    component: component,
+                    offsetX: e.clientX - rect.left,
+                    offsetY: e.clientY - rect.top
+                };
+            }
+
+            updateDrag(e) {
+                if (!this.dragData) return;
+
+                const rect = this.canvas.getBoundingClientRect();
+                const x = e.clientX - rect.left - this.dragData.offsetX;
+                const y = e.clientY - rect.top - this.dragData.offsetY;
+
+                this.dragData.component.style.left = x + 'px';
+                this.dragData.component.style.top = y + 'px';
+
+                const componentId = parseInt(this.dragData.component.dataset.componentId);
+                const component = this.components.find(c => c.id === componentId);
+                if (component) {
+                    component.x = x;
+                    component.y = y;
+                }
+
+                this.updateWires();
+            }
+
+            endDrag() {
+                this.dragData = null;
+            }
+
+            startConnection(connectionPoint) {
+                this.isConnecting = true;
+                this.connectionStart = connectionPoint;
+                
+                this.tempLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                this.tempLine.setAttribute('class', 'connecting-line');
+                this.wiresLayer.appendChild(this.tempLine);
+            }
+
+            updateConnectionLine(e) {
+                if (!this.tempLine || !this.connectionStart) return;
+
+                const rect = this.canvas.getBoundingClientRect();
+                const startRect = this.connectionStart.getBoundingClientRect();
+                
+                const startX = startRect.left + startRect.width/2 - rect.left;
+                const startY = startRect.top + startRect.height/2 - rect.top;
+                const endX = e.clientX - rect.left;
+                const endY = e.clientY - rect.top;
+
+                this.tempLine.setAttribute('x1', startX);
+                this.tempLine.setAttribute('y1', startY);
+                this.tempLine.setAttribute('x2', endX);
+                this.tempLine.setAttribute('y2', endY);
+            }
+
+            endConnection(e) {
+                if (!this.isConnecting) return;
+
+                const endPoint = e.target;
+                if (endPoint.classList.contains('connection-point') && 
+                    endPoint !== this.connectionStart &&
+                    endPoint.dataset.componentId !== this.connectionStart.dataset.componentId) {
+                    
+                    this.createWire(this.connectionStart, endPoint);
+                }
+
+                if (this.tempLine) {
+                    this.wiresLayer.removeChild(this.tempLine);
+                    this.tempLine = null;
+                }
+                
+                this.isConnecting = false;
+                this.connectionStart = null;
+            }
+
+            createWire(startPoint, endPoint) {
+                const wire = {
+                    id: Date.now(),
+                    startPoint: startPoint,
+                    endPoint: endPoint,
+                    element: null
+                };
+
+                const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                line.setAttribute('class', 'wire-line');
+                line.setAttribute('data-wire-id', wire.id);
+
+                wire.element = line;
+                this.wires.push(wire);
+                this.wiresLayer.appendChild(line);
+                
+                this.updateWire(wire);
+                this.updateLedGlow();
+            }
+
+            updateWire(wire) {
+                const rect = this.canvas.getBoundingClientRect();
+                const startRect = wire.startPoint.getBoundingClientRect();
+                const endRect = wire.endPoint.getBoundingClientRect();
+
+                const startX = startRect.left + startRect.width/2 - rect.left;
+                const startY = startRect.top + startRect.height/2 - rect.top;
+                const endX = endRect.left + endRect.width/2 - rect.left;
+                const endY = endRect.top + endRect.height/2 - rect.top;
+
+                wire.element.setAttribute('x1', startX);
+                wire.element.setAttribute('y1', startY);
+                wire.element.setAttribute('x2', endX);
+                wire.element.setAttribute('y2', endY);
+            }
+
+            updateWires() {
+                this.wires.forEach(wire => this.updateWire(wire));
+                this.updateLedGlow();
+            }
+
+            updateLedGlow() {
+                
+                this.components.forEach(comp => {
+                    if (this.isLed(comp.type)) {
+                        const icon = comp.element.querySelector('.component-icon.led');
+                        if (icon) icon.classList.remove('glowing');
+                    }
+                });
+
+             
+                const findPathToBattery = (startPoint) => {
+                    const queue = [startPoint];
+                    const visited = new Set([startPoint]);
+
+                    while (queue.length > 0) {
+                        const currentPoint = queue.shift();
+                        const componentId = currentPoint.dataset.componentId;
+                        const component = this.components.find(c => c.id.toString() === componentId);
+
+                        if (!component) continue;
+
+                  
+                        if (this.isBattery(component.type)) {
+                            return { point: currentPoint, battery: component }; // Success! Return the battery and terminal.
+                        }
+
+                     
+                        let canPassThrough = !this.isLed(component.type) && !this.isBattery(component.type); // Resistors, etc.
+                        if (this.isSwitch(component.type)) {
+                            canPassThrough = component.state === 'closed'; // Only pass through closed switches.
+                        }
+
+                        if (canPassThrough) {
+                            const allPointsOnComponent = Array.from(component.element.querySelectorAll('.connection-point'));
+                            allPointsOnComponent.forEach(otherPoint => {
+                                if (otherPoint !== currentPoint && !visited.has(otherPoint)) {
+                                    visited.add(otherPoint);
+                                    queue.push(otherPoint);
+                                }
+                            });
+                        }
+
+    
+                        this.wires.forEach(wire => {
+                            let nextPoint = null;
+                            if (wire.startPoint === currentPoint) nextPoint = wire.endPoint;
+                            else if (wire.endPoint === currentPoint) nextPoint = wire.startPoint;
+
+                            if (nextPoint && !visited.has(nextPoint)) {
+                                visited.add(nextPoint);
+                                queue.push(nextPoint);
+                            }
+                        });
+                    }
+                    return null; // No path found
+                };
+
+              //check each LED in the circuit.
+                this.components.forEach(ledComp => {
+                    if (!this.isLed(ledComp.type)) return;
+
+                    const ledPoints = Array.from(ledComp.element.querySelectorAll('.connection-point'));
+                    if (ledPoints.length < 2) return;
+
+                    const terminalA = ledPoints[0];
+                    const terminalB = ledPoints[1];
+
+                    const connectionA = findPathToBattery(terminalA);
+                    const connectionB = findPathToBattery(terminalB);
+
+                  
+                    if (connectionA && connectionB &&
+                        connectionA.battery.id === connectionB.battery.id &&
+                        connectionA.point !== connectionB.point) 
+                    {
+                        const icon = ledComp.element.querySelector('.component-icon.led');
+                        if (icon) icon.classList.add('glowing');
+                    }
+                });
+            }
+
+
+            deleteComponent(componentId) {
+                const componentIndex = this.components.findIndex(c => c.id === componentId);
+                if (componentIndex === -1) return;
+
+                const component = this.components[componentIndex];
+                
+                // Remove connected wires
+                this.wires = this.wires.filter(wire => {
+                    const isConnected = wire.startPoint.dataset.componentId == componentId ||
+                                        wire.endPoint.dataset.componentId == componentId;
+                    if (isConnected && wire.element.parentElement) {
+                        this.wiresLayer.removeChild(wire.element);
+                    }
+                    return !isConnected;
+                });
+
+                // Remove component element
+                this.canvas.removeChild(component.element);
+                
+                // Remove from components array
+                this.components.splice(componentIndex, 1);
+                
+                // Update glow status since a component was removed
+                this.updateLedGlow();
+            }
+
+            clearSelection() {
+                if (this.selectedComponent) {
+                    this.selectedComponent.classList.remove('selected');
+                    this.selectedComponent = null;
+                }
+            }
+        }
+
+        // Initialize the simulator
+        const simulator = new CircuitSimulator();
+
+       
+    </script>
+</body>
+</html>
+
+ 
